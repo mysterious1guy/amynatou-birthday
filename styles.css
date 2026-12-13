@@ -554,14 +554,40 @@ body {
 /* Mode 1-page responsive (Mobile & écrans étroits) */
 @media (max-width: 820px) {
   .top-bar {
-    padding: 10px 14px;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .brand {
+    min-width: 0;
+    flex-shrink: 0;
   }
 
   .brand-tag {
     display: none;
   }
 
-  #layoutToggle {
+  .brand-title {
+    font-size: 1.15rem;
+    white-space: nowrap;
+  }
+
+  .top-controls {
+    gap: 6px;
+  }
+
+  .page-counter {
+    font-size: 0.75rem;
+    padding: 5px 9px;
+    white-space: nowrap;
+  }
+
+  .icon-btn {
+    padding: 7px 9px;
+  }
+
+  #layoutToggle,
+  #fullscreenBtn {
     display: none;
   }
 

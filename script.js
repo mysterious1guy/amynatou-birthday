@@ -182,7 +182,9 @@ function buildBook() {
 }
 
 function getMaxStep() {
-  return isSingleMode ? PAGES.length : sheets.length;
+  // En mode 2 pages, la dernière feuille (4e de couverture) s'affiche à droite
+  // face à la dernière photo (Oupha) à gauche : on s'arrête donc à sheets.length - 1.
+  return isSingleMode ? PAGES.length : sheets.length - 1;
 }
 
 function handleSheetClick(e, sheetIndex) {
@@ -224,7 +226,7 @@ function renderBookState() {
 
   if (!isSingleMode) {
     bookEl.classList.toggle("is-cover", currentStep === 0);
-    bookEl.classList.toggle("is-back", currentStep === maxStep);
+    bookEl.classList.remove("is-back");
   } else {
     bookEl.classList.remove("is-cover", "is-back");
   }
@@ -244,15 +246,15 @@ function updateCounterAndProgress(maxStep) {
     if (currentStep === 0) {
       pageCounterEl.textContent = "Couverture";
     } else if (currentStep >= PAGES.length) {
-      pageCounterEl.textContent = "Fin du magazine";
+      pageCounterEl.textContent = "Fin";
     } else {
-      pageCounterEl.textContent = `Page ${currentStep + 1} / ${PAGES.length}`;
+      pageCounterEl.textContent = `${currentStep + 1} / ${PAGES.length}`;
     }
   } else {
     if (currentStep === 0) {
       pageCounterEl.textContent = "Couverture";
     } else if (currentStep === maxStep) {
-      pageCounterEl.textContent = "4e de couverture";
+      pageCounterEl.textContent = `Page ${PAGES.length} & Fin`;
     } else {
       const leftNum = currentStep * 2;
       const rightNum = Math.min(leftNum + 1, PAGES.length);
