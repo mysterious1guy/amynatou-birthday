@@ -40,7 +40,7 @@ function createImageFace(page, className) {
   img.src = page.src;
   img.alt = page.title;
   img.loading = "eager";
-  img.decoding = "async";
+  img.decoding = "sync";
   img.draggable = false;
   face.appendChild(img);
   return face;

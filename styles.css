@@ -473,6 +473,14 @@ body {
     width: 100%;
     left: 0;
     right: auto;
+    transition:
+      transform var(--flip-duration) cubic-bezier(0.645, 0.045, 0.355, 1),
+      opacity 220ms ease 480ms;
+  }
+
+  .book.single-mode .sheet.flipped {
+    opacity: 0;
+    pointer-events: none;
   }
 
   .book.single-mode .face-front {
