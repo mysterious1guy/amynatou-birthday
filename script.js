@@ -15,6 +15,8 @@ const PAGES = [
   { src: "assets/pages/page-perso-oupha.png", title: "Oupha" },
 ];
 
+const bookViewport = document.getElementById("bookViewport");
+const bookZoomLayer = document.getElementById("bookZoomLayer");
 const bookEl = document.getElementById("book");
 const prevBtn = document.getElementById("prevBtn");
 const nextBtn = document.getElementById("nextBtn");
@@ -28,20 +30,9 @@ const thumbsClose = document.getElementById("thumbsClose");
 const fullscreenBtn = document.getElementById("fullscreenBtn");
 const layoutToggle = document.getElementById("layoutToggle");
 const layoutLabel = document.getElementById("layoutLabel");
-
-// Zoom Modal elements
 const zoomOpenBtn = document.getElementById("zoomOpenBtn");
-const zoomModal = document.getElementById("zoomModal");
-const zoomTitle = document.getElementById("zoomTitle");
-const zoomImg = document.getElementById("zoomImg");
-const zoomCanvas = document.getElementById("zoomCanvas");
-const zoomLevelEl = document.getElementById("zoomLevel");
-const zoomInBtn = document.getElementById("zoomInBtn");
 const zoomOutBtn = document.getElementById("zoomOutBtn");
-const zoomResetBtn = document.getElementById("zoomResetBtn");
-const zoomCloseBtn = document.getElementById("zoomCloseBtn");
-const zoomPrevBtn = document.getElementById("zoomPrevBtn");
-const zoomNextBtn = document.getElementById("zoomNextBtn");
+const zoomLabel = document.getElementById("zoomLabel");
 
 let forceSingleDesktop = false;
 let isSingleMode = window.innerWidth <= 820 || forceSingleDesktop;
@@ -50,18 +41,20 @@ let sheets = [];
 let touchStartX = null;
 let touchStartY = null;
 
-// Zoom state
-let zoomPageIndex = 0;
+// Inline 3D Book Zoom & Pan state
 let zoomScale = 1;
 let panX = 0;
 let panY = 0;
 let isDraggingZoom = false;
+let didDragPan = false;
 let dragStartX = 0;
 let dragStartY = 0;
+let dragOriginX = 0;
+let dragOriginY = 0;
 let pinchStartDist = null;
 let pinchStartScale = 1;
 
-function createImageFace(page, className, pageIndex) {
+function createImageFace(page, className) {
   const face = document.createElement("div");
   face.className = `face ${className}`;
   const img = document.createElement("img");
@@ -71,13 +64,6 @@ function createImageFace(page, className, pageIndex) {
   img.decoding = "sync";
   img.draggable = false;
   face.appendChild(img);
-
-  if (typeof pageIndex === "number") {
-    face.addEventListener("dblclick", (e) => {
-      e.stopPropagation();
-      openZoomModal(pageIndex, 1.85);
-    });
-  }
   return face;
 }
 
@@ -188,6 +174,11 @@ function getMaxStep() {
 }
 
 function handleSheetClick(e, sheetIndex) {
+  if (didDragPan) {
+    didDragPan = false;
+    return;
+  }
+
   if (isSingleMode) {
     const rect = bookEl.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
@@ -341,54 +332,31 @@ function closeThumbs() {
   thumbsDrawer.setAttribute("aria-hidden", "true");
 }
 
-function getPrimaryPageIndex() {
-  if (isSingleMode) {
-    return Math.min(currentStep, PAGES.length - 1);
+function applyBookZoom() {
+  bookZoomLayer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+  if (zoomLabel) {
+    zoomLabel.textContent = `${Math.round(zoomScale * 100)}%`;
   }
-  if (currentStep === 0) return 0;
-  return Math.min(currentStep * 2 - 1, PAGES.length - 1);
+  if (zoomOutBtn) {
+    zoomOutBtn.disabled = zoomScale <= 1.02;
+  }
+  bookZoomLayer.classList.toggle("is-zoomed", zoomScale > 1.02);
 }
 
-function applyZoomTransform() {
-  zoomImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
-  zoomLevelEl.textContent = `${Math.round(zoomScale * 100)}%`;
-  zoomCanvas.classList.toggle("is-zoomed", zoomScale > 1.02);
-}
-
-function setZoomScale(nextScale) {
-  zoomScale = Math.max(1, Math.min(3.5, nextScale));
+function setBookZoom(nextScale) {
+  zoomScale = Math.max(1, Math.min(2.8, nextScale));
   if (zoomScale <= 1.02) {
     zoomScale = 1;
     panX = 0;
     panY = 0;
   }
-  applyZoomTransform();
+  applyBookZoom();
 }
 
-function renderZoomPage() {
-  const page = PAGES[zoomPageIndex];
-  if (!page) return;
-  zoomImg.src = page.src;
-  zoomImg.alt = page.title;
-  zoomTitle.textContent = `${zoomPageIndex + 1} / ${PAGES.length} — ${page.title}`;
-  zoomPrevBtn.disabled = zoomPageIndex === 0;
-  zoomNextBtn.disabled = zoomPageIndex === PAGES.length - 1;
-}
-
-function openZoomModal(pageIdx = getPrimaryPageIndex(), initialScale = 1.45) {
-  zoomPageIndex = Math.max(0, Math.min(pageIdx, PAGES.length - 1));
-  panX = 0;
-  panY = 0;
-  zoomScale = initialScale;
-  renderZoomPage();
-  applyZoomTransform();
-  zoomModal.classList.add("open");
-  zoomModal.setAttribute("aria-hidden", "false");
-}
-
-function closeZoomModal() {
-  zoomModal.classList.remove("open");
-  zoomModal.setAttribute("aria-hidden", "true");
+function cycleBookZoom() {
+  if (zoomScale < 1.35) setBookZoom(1.45);
+  else if (zoomScale < 1.85) setBookZoom(1.95);
+  else setBookZoom(1);
 }
 
 function switchLayoutMode() {
@@ -400,6 +368,7 @@ function switchLayoutMode() {
     } else {
       currentStep = currentStep === 0 ? 0 : Math.ceil(currentStep / 2);
     }
+    setBookZoom(1);
     buildBook();
   }
 }
@@ -410,112 +379,56 @@ nextBtn.addEventListener("click", nextPage);
 thumbsToggle.addEventListener("click", openThumbs);
 thumbsClose.addEventListener("click", closeThumbs);
 layoutToggle?.addEventListener("click", switchLayoutMode);
-zoomOpenBtn?.addEventListener("click", () => openZoomModal(getPrimaryPageIndex(), 1.45));
+zoomOpenBtn?.addEventListener("click", cycleBookZoom);
+zoomOutBtn?.addEventListener("click", () => setBookZoom(zoomScale - 0.35));
 
-zoomCloseBtn.addEventListener("click", closeZoomModal);
-zoomInBtn.addEventListener("click", () => setZoomScale(zoomScale + 0.4));
-zoomOutBtn.addEventListener("click", () => setZoomScale(zoomScale - 0.4));
-zoomResetBtn.addEventListener("click", () => setZoomScale(1));
-
-zoomPrevBtn.addEventListener("click", () => {
-  if (zoomPageIndex > 0) {
-    zoomPageIndex -= 1;
-    panX = 0;
-    panY = 0;
-    renderZoomPage();
-    applyZoomTransform();
-  }
-});
-
-zoomNextBtn.addEventListener("click", () => {
-  if (zoomPageIndex < PAGES.length - 1) {
-    zoomPageIndex += 1;
-    panX = 0;
-    panY = 0;
-    renderZoomPage();
-    applyZoomTransform();
-  }
-});
-
-zoomCanvas.addEventListener("dblclick", () => {
-  setZoomScale(zoomScale > 1.2 ? 1 : 2);
-});
-
-zoomCanvas.addEventListener(
+// Zoom molette directement sur le livre 3D
+bookViewport.addEventListener(
   "wheel",
   (e) => {
     e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.25 : -0.25;
-    setZoomScale(zoomScale + delta);
+    const delta = e.deltaY < 0 ? 0.2 : -0.2;
+    setBookZoom(zoomScale + delta);
   },
   { passive: false }
 );
 
-zoomCanvas.addEventListener("mousedown", (e) => {
-  if (zoomScale <= 1.02) return;
+// Double-clic sur le livre pour zoomer/dézoomer rapidement
+bookViewport.addEventListener("dblclick", (e) => {
+  if (e.target.closest("#restartBookBtn")) return;
+  setBookZoom(zoomScale > 1.15 ? 1 : 1.7);
+});
+
+// Glisser pour déplacer quand le livre est zoomé (sans bloquer le clic simple pour tourner les pages)
+bookViewport.addEventListener("mousedown", (e) => {
+  if (zoomScale <= 1.02 || e.button !== 0) return;
   isDraggingZoom = true;
+  didDragPan = false;
+  dragOriginX = e.clientX;
+  dragOriginY = e.clientY;
   dragStartX = e.clientX - panX;
   dragStartY = e.clientY - panY;
-  zoomCanvas.classList.add("is-dragging");
+  bookZoomLayer.classList.add("is-dragging");
 });
 
 window.addEventListener("mousemove", (e) => {
   if (!isDraggingZoom) return;
+  if (Math.hypot(e.clientX - dragOriginX, e.clientY - dragOriginY) > 6) {
+    didDragPan = true;
+  }
   panX = e.clientX - dragStartX;
   panY = e.clientY - dragStartY;
-  applyZoomTransform();
+  applyBookZoom();
 });
 
 window.addEventListener("mouseup", () => {
   if (!isDraggingZoom) return;
   isDraggingZoom = false;
-  zoomCanvas.classList.remove("is-dragging");
+  bookZoomLayer.classList.remove("is-dragging");
+  setTimeout(() => {
+    didDragPan = false;
+  }, 40);
 });
-
-zoomCanvas.addEventListener(
-  "touchstart",
-  (e) => {
-    if (e.touches.length === 2) {
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      pinchStartDist = Math.hypot(dx, dy);
-      pinchStartScale = zoomScale;
-    } else if (e.touches.length === 1 && zoomScale > 1.02) {
-      isDraggingZoom = true;
-      dragStartX = e.touches[0].clientX - panX;
-      dragStartY = e.touches[0].clientY - panY;
-    }
-  },
-  { passive: true }
-);
-
-zoomCanvas.addEventListener(
-  "touchmove",
-  (e) => {
-    if (e.touches.length === 2 && pinchStartDist) {
-      e.preventDefault();
-      const dx = e.touches[0].clientX - e.touches[1].clientX;
-      const dy = e.touches[0].clientY - e.touches[1].clientY;
-      const dist = Math.hypot(dx, dy);
-      setZoomScale(pinchStartScale * (dist / pinchStartDist));
-    } else if (e.touches.length === 1 && isDraggingZoom) {
-      e.preventDefault();
-      panX = e.touches[0].clientX - dragStartX;
-      panY = e.touches[0].clientY - dragStartY;
-      applyZoomTransform();
-    }
-  },
-  { passive: false }
-);
-
-zoomCanvas.addEventListener(
-  "touchend",
-  () => {
-    pinchStartDist = null;
-    isDraggingZoom = false;
-  },
-  { passive: true }
-);
 
 fullscreenBtn.addEventListener("click", () => {
   if (!document.fullscreenElement) {
@@ -526,47 +439,87 @@ fullscreenBtn.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (e) => {
-  const isZoomOpen = zoomModal.classList.contains("open");
-  if (isZoomOpen) {
-    if (e.key === "Escape") {
-      closeZoomModal();
-    } else if (e.key === "ArrowRight") {
-      zoomNextBtn.click();
-    } else if (e.key === "ArrowLeft") {
-      zoomPrevBtn.click();
-    } else if (e.key === "+" || e.key === "=") {
-      setZoomScale(zoomScale + 0.35);
-    } else if (e.key === "-") {
-      setZoomScale(zoomScale - 0.35);
-    }
-    return;
-  }
-
   if (e.key === "ArrowRight" || e.key === " ") {
     e.preventDefault();
     nextPage();
   } else if (e.key === "ArrowLeft") {
     e.preventDefault();
     prevPage();
+  } else if (e.key === "+" || e.key === "=") {
+    setBookZoom(zoomScale + 0.25);
+  } else if (e.key === "-") {
+    setBookZoom(zoomScale - 0.25);
+  } else if (e.key === "0") {
+    setBookZoom(1);
   } else if (e.key === "Escape") {
+    if (zoomScale > 1.02) setBookZoom(1);
     closeThumbs();
   }
 });
 
-// Swipe tactile
-bookEl.addEventListener(
+// Tactile : pinch-to-zoom + pan quand zoomé + swipe pour tourner quand non zoomé
+bookViewport.addEventListener(
   "touchstart",
   (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartScale = zoomScale;
+      touchStartX = null;
+      touchStartY = null;
+      return;
+    }
     const touch = e.changedTouches[0];
-    touchStartX = touch.clientX;
-    touchStartY = touch.clientY;
+    if (zoomScale > 1.02) {
+      isDraggingZoom = true;
+      didDragPan = false;
+      dragOriginX = touch.clientX;
+      dragOriginY = touch.clientY;
+      dragStartX = touch.clientX - panX;
+      dragStartY = touch.clientY - panY;
+    } else {
+      touchStartX = touch.clientX;
+      touchStartY = touch.clientY;
+    }
   },
   { passive: true }
 );
 
-bookEl.addEventListener(
+bookViewport.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length === 2 && pinchStartDist) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      setBookZoom(pinchStartScale * (dist / pinchStartDist));
+    } else if (e.touches.length === 1 && isDraggingZoom) {
+      e.preventDefault();
+      const touch = e.touches[0];
+      if (Math.hypot(touch.clientX - dragOriginX, touch.clientY - dragOriginY) > 6) {
+        didDragPan = true;
+      }
+      panX = touch.clientX - dragStartX;
+      panY = touch.clientY - dragStartY;
+      applyBookZoom();
+    }
+  },
+  { passive: false }
+);
+
+bookViewport.addEventListener(
   "touchend",
   (e) => {
+    pinchStartDist = null;
+    if (isDraggingZoom) {
+      isDraggingZoom = false;
+      setTimeout(() => {
+        didDragPan = false;
+      }, 40);
+      return;
+    }
     if (touchStartX === null || touchStartY === null) return;
     const touch = e.changedTouches[0];
     const dx = touch.clientX - touchStartX;
@@ -593,10 +546,13 @@ window.addEventListener("resize", () => {
       } else {
         currentStep = currentStep === 0 ? 0 : Math.ceil(currentStep / 2);
       }
+      setBookZoom(1);
       buildBook();
     }
   }, 150);
 });
+
+applyBookZoom();
 
 buildThumbnails();
 buildBook();

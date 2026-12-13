@@ -27,14 +27,15 @@
           </svg>
           <span class="btn-label" id="layoutLabel">1 page</span>
         </button>
-        <button class="icon-btn" id="zoomOpenBtn" type="button" aria-label="Zoomer pour lire" title="Mode lecture / Zoom HD">
+        <button class="icon-btn" id="zoomOutBtn" type="button" aria-label="Dézoomer" title="Dézoomer (−)">−</button>
+        <button class="icon-btn" id="zoomOpenBtn" type="button" aria-label="Zoomer pour lire" title="Zoomer / Réinitialiser">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             <line x1="11" y1="8" x2="11" y2="14"></line>
             <line x1="8" y1="11" x2="14" y2="11"></line>
           </svg>
-          <span class="btn-label">Zoom</span>
+          <span class="btn-label" id="zoomLabel">100%</span>
         </button>
         <button class="icon-btn" id="thumbsToggle" type="button" aria-label="Afficher les pages" title="Sommaire / Pages">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -64,8 +65,10 @@
       </button>
 
       <div class="book-viewport" id="bookViewport">
-        <div class="book" id="book" role="region" aria-label="Magazine Amynatou Sweet 19">
-          <!-- Les feuilles 3D sont générées dynamiquement par script.js -->
+        <div class="book-zoom-layer" id="bookZoomLayer">
+          <div class="book" id="book" role="region" aria-label="Magazine Amynatou Sweet 19">
+            <!-- Les feuilles 3D sont générées dynamiquement par script.js -->
+          </div>
         </div>
       </div>
 
@@ -90,38 +93,6 @@
       </div>
       <div class="thumbs-grid" id="thumbsGrid"></div>
     </aside>
-
-    <!-- Mode Lecture / Zoom HD -->
-    <div class="zoom-modal" id="zoomModal" aria-hidden="true" role="dialog" aria-label="Lecture zoomée">
-      <div class="zoom-toolbar">
-        <span class="zoom-title" id="zoomTitle">Page</span>
-        <div class="zoom-actions">
-          <button class="icon-btn" id="zoomOutBtn" type="button" aria-label="Dézoomer" title="Dézoomer">−</button>
-          <span class="zoom-level" id="zoomLevel">100%</span>
-          <button class="icon-btn" id="zoomInBtn" type="button" aria-label="Zoomer" title="Zoomer">+</button>
-          <button class="icon-btn" id="zoomResetBtn" type="button" aria-label="Réinitialiser le zoom">1:1</button>
-          <button class="icon-btn" id="zoomCloseBtn" type="button" aria-label="Fermer le zoom">✕</button>
-        </div>
-      </div>
-
-      <div class="zoom-stage" id="zoomStage">
-        <button class="nav-arrow nav-prev" id="zoomPrevBtn" type="button" aria-label="Page précédente">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 18 9 12 15 6"></polyline>
-          </svg>
-        </button>
-        <div class="zoom-canvas" id="zoomCanvas">
-          <img id="zoomImg" src="" alt="" draggable="false" />
-        </div>
-        <button class="nav-arrow nav-next" id="zoomNextBtn" type="button" aria-label="Page suivante">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="9 18 15 12 9 6"></polyline>
-          </svg>
-        </button>
-      </div>
-
-      <p class="zoom-hint">Molette ou pincement pour zoomer • Glisser pour déplacer • Double-clic pour agrandir</p>
-    </div>
   </div>
 
   <script src="script.js"></script>
