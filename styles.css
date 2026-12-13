@@ -235,6 +235,11 @@ body {
   border-radius: 10px;
 }
 
+.book.no-transition,
+.book.no-transition .sheet {
+  transition: none !important;
+}
+
 /* Centrage élégant quand le livre est fermé sur la couverture ou la 4e de couverture */
 .book.is-cover {
   transform: translateX(-25%);

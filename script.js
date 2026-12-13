@@ -117,7 +117,8 @@ function buildBook() {
     endSheet.appendChild(endBack);
     endSheet.addEventListener("click", (e) => {
       if (e.target.closest("#restartBookBtn")) {
-        goToStep(0);
+        e.stopPropagation();
+        goToStep(0, true);
       } else {
         handleSheetClick(e, PAGES.length);
       }
@@ -149,7 +150,7 @@ function buildBook() {
       sheet.addEventListener("click", (e) => {
         if (e.target.closest("#restartBookBtn")) {
           e.stopPropagation();
-          goToStep(0);
+          goToStep(0, true);
           return;
         }
         handleSheetClick(e, s);
@@ -271,8 +272,17 @@ function prevPage() {
   }
 }
 
-function goToStep(step) {
-  currentStep = Math.max(0, Math.min(step, getMaxStep()));
+function goToStep(step, instant = false) {
+  const nextStep = Math.max(0, Math.min(step, getMaxStep()));
+  if (instant || Math.abs(nextStep - currentStep) > 1) {
+    bookEl.classList.add("no-transition");
+    currentStep = nextStep;
+    renderBookState();
+    void bookEl.offsetWidth;
+    bookEl.classList.remove("no-transition");
+    return;
+  }
+  currentStep = nextStep;
   renderBookState();
 }
 
