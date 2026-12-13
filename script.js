@@ -26,14 +26,42 @@ const thumbsGrid = document.getElementById("thumbsGrid");
 const thumbsToggle = document.getElementById("thumbsToggle");
 const thumbsClose = document.getElementById("thumbsClose");
 const fullscreenBtn = document.getElementById("fullscreenBtn");
+const layoutToggle = document.getElementById("layoutToggle");
+const layoutLabel = document.getElementById("layoutLabel");
 
-let isSingleMode = window.innerWidth <= 820;
+// Zoom Modal elements
+const zoomOpenBtn = document.getElementById("zoomOpenBtn");
+const zoomModal = document.getElementById("zoomModal");
+const zoomTitle = document.getElementById("zoomTitle");
+const zoomImg = document.getElementById("zoomImg");
+const zoomCanvas = document.getElementById("zoomCanvas");
+const zoomLevelEl = document.getElementById("zoomLevel");
+const zoomInBtn = document.getElementById("zoomInBtn");
+const zoomOutBtn = document.getElementById("zoomOutBtn");
+const zoomResetBtn = document.getElementById("zoomResetBtn");
+const zoomCloseBtn = document.getElementById("zoomCloseBtn");
+const zoomPrevBtn = document.getElementById("zoomPrevBtn");
+const zoomNextBtn = document.getElementById("zoomNextBtn");
+
+let forceSingleDesktop = false;
+let isSingleMode = window.innerWidth <= 820 || forceSingleDesktop;
 let currentStep = 0; // En spread: nombre de feuilles tournées (0..7). En single: index de page (0..14).
 let sheets = [];
 let touchStartX = null;
 let touchStartY = null;
 
-function createImageFace(page, className) {
+// Zoom state
+let zoomPageIndex = 0;
+let zoomScale = 1;
+let panX = 0;
+let panY = 0;
+let isDraggingZoom = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let pinchStartDist = null;
+let pinchStartScale = 1;
+
+function createImageFace(page, className, pageIndex) {
   const face = document.createElement("div");
   face.className = `face ${className}`;
   const img = document.createElement("img");
@@ -43,6 +71,13 @@ function createImageFace(page, className) {
   img.decoding = "sync";
   img.draggable = false;
   face.appendChild(img);
+
+  if (typeof pageIndex === "number") {
+    face.addEventListener("dblclick", (e) => {
+      e.stopPropagation();
+      openZoomModal(pageIndex, 1.85);
+    });
+  }
   return face;
 }
 
@@ -63,8 +98,11 @@ function createBackCoverFace(className) {
 function buildBook() {
   bookEl.innerHTML = "";
   sheets = [];
-  isSingleMode = window.innerWidth <= 820;
+  isSingleMode = window.innerWidth <= 820 || forceSingleDesktop;
   bookEl.classList.toggle("single-mode", isSingleMode);
+  if (layoutLabel) {
+    layoutLabel.textContent = forceSingleDesktop ? "2 pages" : "1 page";
+  }
 
   if (isSingleMode) {
     // Chaque page est sa propre feuille pour un feuilletage 1-à-1 sur mobile
@@ -72,7 +110,7 @@ function buildBook() {
       const sheet = document.createElement("div");
       sheet.className = "sheet";
       sheet.dataset.index = String(idx);
-      sheet.appendChild(createImageFace(page, "face-front"));
+      sheet.appendChild(createImageFace(page, "face-front", idx));
 
       const blankBack = document.createElement("div");
       blankBack.className = "face face-back";
@@ -106,18 +144,20 @@ function buildBook() {
     // Mode Magazine 2 pages (7 feuilles recto-verso pour 14 pages + 4e de couverture)
     const totalSheets = Math.ceil((PAGES.length + 1) / 2);
     for (let s = 0; s < totalSheets; s++) {
-      const frontPage = PAGES[s * 2];
-      const backPage = PAGES[s * 2 + 1];
+      const frontIdx = s * 2;
+      const backIdx = s * 2 + 1;
+      const frontPage = PAGES[frontIdx];
+      const backPage = PAGES[backIdx];
 
       const sheet = document.createElement("div");
       sheet.className = "sheet";
       sheet.dataset.index = String(s);
 
       sheet.appendChild(
-        frontPage ? createImageFace(frontPage, "face-front") : createBackCoverFace("face-front")
+        frontPage ? createImageFace(frontPage, "face-front", frontIdx) : createBackCoverFace("face-front")
       );
       sheet.appendChild(
-        backPage ? createImageFace(backPage, "face-back") : createBackCoverFace("face-back")
+        backPage ? createImageFace(backPage, "face-back", backIdx) : createBackCoverFace("face-back")
       );
 
       sheet.addEventListener("click", (e) => {
@@ -299,11 +339,181 @@ function closeThumbs() {
   thumbsDrawer.setAttribute("aria-hidden", "true");
 }
 
+function getPrimaryPageIndex() {
+  if (isSingleMode) {
+    return Math.min(currentStep, PAGES.length - 1);
+  }
+  if (currentStep === 0) return 0;
+  return Math.min(currentStep * 2 - 1, PAGES.length - 1);
+}
+
+function applyZoomTransform() {
+  zoomImg.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
+  zoomLevelEl.textContent = `${Math.round(zoomScale * 100)}%`;
+  zoomCanvas.classList.toggle("is-zoomed", zoomScale > 1.02);
+}
+
+function setZoomScale(nextScale) {
+  zoomScale = Math.max(1, Math.min(3.5, nextScale));
+  if (zoomScale <= 1.02) {
+    zoomScale = 1;
+    panX = 0;
+    panY = 0;
+  }
+  applyZoomTransform();
+}
+
+function renderZoomPage() {
+  const page = PAGES[zoomPageIndex];
+  if (!page) return;
+  zoomImg.src = page.src;
+  zoomImg.alt = page.title;
+  zoomTitle.textContent = `${zoomPageIndex + 1} / ${PAGES.length} — ${page.title}`;
+  zoomPrevBtn.disabled = zoomPageIndex === 0;
+  zoomNextBtn.disabled = zoomPageIndex === PAGES.length - 1;
+}
+
+function openZoomModal(pageIdx = getPrimaryPageIndex(), initialScale = 1.45) {
+  zoomPageIndex = Math.max(0, Math.min(pageIdx, PAGES.length - 1));
+  panX = 0;
+  panY = 0;
+  zoomScale = initialScale;
+  renderZoomPage();
+  applyZoomTransform();
+  zoomModal.classList.add("open");
+  zoomModal.setAttribute("aria-hidden", "false");
+}
+
+function closeZoomModal() {
+  zoomModal.classList.remove("open");
+  zoomModal.setAttribute("aria-hidden", "true");
+}
+
+function switchLayoutMode() {
+  forceSingleDesktop = !forceSingleDesktop;
+  const nextSingle = window.innerWidth <= 820 || forceSingleDesktop;
+  if (nextSingle !== isSingleMode) {
+    if (nextSingle) {
+      currentStep = currentStep === 0 ? 0 : Math.min(currentStep * 2 - 1, PAGES.length - 1);
+    } else {
+      currentStep = currentStep === 0 ? 0 : Math.ceil(currentStep / 2);
+    }
+    buildBook();
+  }
+}
+
 // Event Listeners
 prevBtn.addEventListener("click", prevPage);
 nextBtn.addEventListener("click", nextPage);
 thumbsToggle.addEventListener("click", openThumbs);
 thumbsClose.addEventListener("click", closeThumbs);
+layoutToggle?.addEventListener("click", switchLayoutMode);
+zoomOpenBtn?.addEventListener("click", () => openZoomModal(getPrimaryPageIndex(), 1.45));
+
+zoomCloseBtn.addEventListener("click", closeZoomModal);
+zoomInBtn.addEventListener("click", () => setZoomScale(zoomScale + 0.4));
+zoomOutBtn.addEventListener("click", () => setZoomScale(zoomScale - 0.4));
+zoomResetBtn.addEventListener("click", () => setZoomScale(1));
+
+zoomPrevBtn.addEventListener("click", () => {
+  if (zoomPageIndex > 0) {
+    zoomPageIndex -= 1;
+    panX = 0;
+    panY = 0;
+    renderZoomPage();
+    applyZoomTransform();
+  }
+});
+
+zoomNextBtn.addEventListener("click", () => {
+  if (zoomPageIndex < PAGES.length - 1) {
+    zoomPageIndex += 1;
+    panX = 0;
+    panY = 0;
+    renderZoomPage();
+    applyZoomTransform();
+  }
+});
+
+zoomCanvas.addEventListener("dblclick", () => {
+  setZoomScale(zoomScale > 1.2 ? 1 : 2);
+});
+
+zoomCanvas.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    setZoomScale(zoomScale + delta);
+  },
+  { passive: false }
+);
+
+zoomCanvas.addEventListener("mousedown", (e) => {
+  if (zoomScale <= 1.02) return;
+  isDraggingZoom = true;
+  dragStartX = e.clientX - panX;
+  dragStartY = e.clientY - panY;
+  zoomCanvas.classList.add("is-dragging");
+});
+
+window.addEventListener("mousemove", (e) => {
+  if (!isDraggingZoom) return;
+  panX = e.clientX - dragStartX;
+  panY = e.clientY - dragStartY;
+  applyZoomTransform();
+});
+
+window.addEventListener("mouseup", () => {
+  if (!isDraggingZoom) return;
+  isDraggingZoom = false;
+  zoomCanvas.classList.remove("is-dragging");
+});
+
+zoomCanvas.addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length === 2) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      pinchStartDist = Math.hypot(dx, dy);
+      pinchStartScale = zoomScale;
+    } else if (e.touches.length === 1 && zoomScale > 1.02) {
+      isDraggingZoom = true;
+      dragStartX = e.touches[0].clientX - panX;
+      dragStartY = e.touches[0].clientY - panY;
+    }
+  },
+  { passive: true }
+);
+
+zoomCanvas.addEventListener(
+  "touchmove",
+  (e) => {
+    if (e.touches.length === 2 && pinchStartDist) {
+      e.preventDefault();
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      setZoomScale(pinchStartScale * (dist / pinchStartDist));
+    } else if (e.touches.length === 1 && isDraggingZoom) {
+      e.preventDefault();
+      panX = e.touches[0].clientX - dragStartX;
+      panY = e.touches[0].clientY - dragStartY;
+      applyZoomTransform();
+    }
+  },
+  { passive: false }
+);
+
+zoomCanvas.addEventListener(
+  "touchend",
+  () => {
+    pinchStartDist = null;
+    isDraggingZoom = false;
+  },
+  { passive: true }
+);
 
 fullscreenBtn.addEventListener("click", () => {
   if (!document.fullscreenElement) {
@@ -314,6 +524,22 @@ fullscreenBtn.addEventListener("click", () => {
 });
 
 document.addEventListener("keydown", (e) => {
+  const isZoomOpen = zoomModal.classList.contains("open");
+  if (isZoomOpen) {
+    if (e.key === "Escape") {
+      closeZoomModal();
+    } else if (e.key === "ArrowRight") {
+      zoomNextBtn.click();
+    } else if (e.key === "ArrowLeft") {
+      zoomPrevBtn.click();
+    } else if (e.key === "+" || e.key === "=") {
+      setZoomScale(zoomScale + 0.35);
+    } else if (e.key === "-") {
+      setZoomScale(zoomScale - 0.35);
+    }
+    return;
+  }
+
   if (e.key === "ArrowRight" || e.key === " ") {
     e.preventDefault();
     nextPage();
@@ -358,9 +584,8 @@ let resizeTimer = null;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    const nextSingle = window.innerWidth <= 820;
+    const nextSingle = window.innerWidth <= 820 || forceSingleDesktop;
     if (nextSingle !== isSingleMode) {
-      // Convertir le step actuel lors du basculement mobile <-> desktop
       if (nextSingle) {
         currentStep = currentStep === 0 ? 0 : Math.min(currentStep * 2 - 1, PAGES.length - 1);
       } else {

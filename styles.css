@@ -183,12 +183,36 @@ body {
 
 .book {
   position: relative;
-  height: min(78dvh, 760px);
+  height: min(83dvh, 840px);
   /* En mode 2 pages (spread), largeur = 2 * pageWidth */
-  width: calc(min(78dvh, 760px) * var(--page-ratio) * 2);
+  width: calc(min(83dvh, 840px) * var(--page-ratio) * 2);
   max-width: 92vw;
   transform-style: preserve-3d;
   transition: transform var(--flip-duration) cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+.book.single-mode {
+  width: min(88vw, calc(82dvh * var(--page-ratio)));
+  height: min(82dvh, calc(88vw / var(--page-ratio)));
+  transform: none !important;
+}
+
+.book.single-mode .sheet {
+  width: 100%;
+  left: 0;
+  right: auto;
+  transition:
+    transform var(--flip-duration) cubic-bezier(0.645, 0.045, 0.355, 1),
+    opacity 220ms ease 480ms;
+}
+
+.book.single-mode .sheet.flipped {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.book.single-mode .face-front {
+  border-radius: 10px;
 }
 
 /* Centrage élégant quand le livre est fermé sur la couverture ou la 4e de couverture */
@@ -431,6 +455,102 @@ body {
   text-overflow: ellipsis;
 }
 
+/* Mode Lecture / Zoom HD */
+.zoom-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(12, 10, 14, 0.96);
+  backdrop-filter: blur(18px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+.zoom-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.zoom-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--surface-border);
+  z-index: 5;
+}
+
+.zoom-title {
+  font-family: "Cormorant Garamond", Georgia, serif;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.zoom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-level {
+  min-width: 48px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.zoom-stage {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+}
+
+.zoom-canvas {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-in;
+}
+
+.zoom-canvas.is-zoomed {
+  cursor: grab;
+}
+
+.zoom-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+.zoom-canvas img {
+  max-width: min(92vw, 900px);
+  max-height: 82dvh;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  transform-origin: center center;
+  will-change: transform;
+  user-select: none;
+}
+
+.zoom-hint {
+  text-align: center;
+  padding: 8px 16px 12px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
 /* Mode 1-page responsive (Mobile & écrans étroits) */
 @media (max-width: 820px) {
   .top-bar {
@@ -438,6 +558,10 @@ body {
   }
 
   .brand-tag {
+    display: none;
+  }
+
+  #layoutToggle {
     display: none;
   }
 
@@ -464,26 +588,20 @@ body {
   }
 
   .book.single-mode {
-    width: min(88vw, calc(74dvh * var(--page-ratio)));
-    height: min(74dvh, calc(88vw / var(--page-ratio)));
-    transform: none !important;
+    width: min(92vw, calc(75dvh * var(--page-ratio)));
+    height: min(75dvh, calc(92vw / var(--page-ratio)));
   }
 
-  .book.single-mode .sheet {
-    width: 100%;
-    left: 0;
-    right: auto;
-    transition:
-      transform var(--flip-duration) cubic-bezier(0.645, 0.045, 0.355, 1),
-      opacity 220ms ease 480ms;
+  .zoom-toolbar {
+    padding: 10px 12px;
   }
 
-  .book.single-mode .sheet.flipped {
-    opacity: 0;
-    pointer-events: none;
+  .zoom-title {
+    font-size: 1rem;
   }
 
-  .book.single-mode .face-front {
-    border-radius: 8px;
+  .zoom-canvas img {
+    max-width: 96vw;
+    max-height: 80dvh;
   }
 }
