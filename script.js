@@ -1,11 +1,7 @@
 const PAGES = [
   { src: "assets/pages/couverture-sweet-19.png", title: "Couverture — Sweet 19" },
   { src: "assets/pages/page2-calendrier.png", title: "Calendrier" },
-  { src: "assets/pages/page-famille-maman.png", title: "Famille — Maman" },
-  { src: "assets/pages/page-famille-grande-soeur.png", title: "Famille — Grande Sœur" },
-  { src: "assets/pages/page-famille-frere.png", title: "Famille — Frère" },
-  { src: "assets/pages/page-famille-mouhamed.png", title: "Famille — Mouhamed" },
-  { src: "assets/pages/page-famille-rabia.png", title: "Famille — Rabia" },
+  { src: "assets/pages/page-lalla-aicha.jpg", title: "Lalla Aïcha Mbaye" },
   { src: "assets/pages/page-amis.png", title: "Amis" },
   { src: "assets/pages/page-perso-007.png", title: "007" },
   { src: "assets/pages/page-perso-fall.png", title: "Fall" },
@@ -13,6 +9,11 @@ const PAGES = [
   { src: "assets/pages/page-perso-goobar55.png", title: "Goobar55" },
   { src: "assets/pages/page-perso-mgp.png", title: "MGP" },
   { src: "assets/pages/page-perso-oupha.png", title: "Oupha" },
+  { src: "assets/pages/page-famille-grande-soeur.png", title: "Famille — Grande Sœur" },
+  { src: "assets/pages/page-famille-frere.png", title: "Famille — Frère" },
+  { src: "assets/pages/page-famille-mouhamed.png", title: "Famille — Mouhamed" },
+  { src: "assets/pages/page-famille-rabia.png", title: "Famille — Rabia" },
+  { src: "assets/pages/page-famille-maman.png", title: "Famille — Maman" },
 ];
 
 const bookViewport = document.getElementById("bookViewport");
@@ -169,9 +170,10 @@ function buildBook() {
 }
 
 function getMaxStep() {
-  // En mode 2 pages, la dernière feuille (4e de couverture) s'affiche à droite
-  // face à la dernière photo (Oupha) à gauche : on s'arrête donc à sheets.length - 1.
-  return isSingleMode ? PAGES.length : sheets.length - 1;
+  if (isSingleMode) return PAGES.length;
+  // Si nombre pair de pages, la 4e de couverture est sur la droite de la dernière feuille (sheets.length - 1).
+  // Si nombre impair de pages, la 4e de couverture est au verso de la dernière feuille (sheets.length).
+  return PAGES.length % 2 === 0 ? sheets.length - 1 : sheets.length;
 }
 
 function handleSheetClick(e, sheetIndex) {
@@ -218,7 +220,7 @@ function renderBookState() {
 
   if (!isSingleMode) {
     bookEl.classList.toggle("is-cover", currentStep === 0);
-    bookEl.classList.remove("is-back");
+    bookEl.classList.toggle("is-back", PAGES.length % 2 === 1 && currentStep === maxStep);
   } else {
     bookEl.classList.remove("is-cover", "is-back");
   }
@@ -246,7 +248,8 @@ function updateCounterAndProgress(maxStep) {
     if (currentStep === 0) {
       pageCounterEl.textContent = "Couverture";
     } else if (currentStep === maxStep) {
-      pageCounterEl.textContent = `Page ${PAGES.length} & Fin`;
+      pageCounterEl.textContent =
+        PAGES.length % 2 === 0 ? `Page ${PAGES.length} & Fin` : "4e de couverture";
     } else {
       const leftNum = currentStep * 2;
       const rightNum = Math.min(leftNum + 1, PAGES.length);
