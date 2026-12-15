@@ -122,6 +122,12 @@ body {
   transform: scale(0.96);
 }
 
+.icon-btn.is-playing {
+  border-color: var(--accent);
+  background: rgba(229, 184, 128, 0.2);
+  color: var(--accent);
+}
+
 /* Main Stage */
 .stage {
   position: relative;

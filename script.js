@@ -33,6 +33,8 @@ const layoutLabel = document.getElementById("layoutLabel");
 const zoomOpenBtn = document.getElementById("zoomOpenBtn");
 const zoomOutBtn = document.getElementById("zoomOutBtn");
 const zoomLabel = document.getElementById("zoomLabel");
+const musicToggle = document.getElementById("musicToggle");
+const musicLabel = document.getElementById("musicLabel");
 
 let forceSingleDesktop = false;
 let isSingleMode = window.innerWidth <= 820 || forceSingleDesktop;
@@ -563,6 +565,178 @@ window.addEventListener("resize", () => {
 });
 
 applyBookZoom();
+
+// --- Musique Joyeux Anniversaire / Happy Birthday ---
+const CUSTOM_AUDIO_PATH = "assets/audio/joyeux-anniversaire.mp3";
+let audioEl = null;
+let audioCtx = null;
+let synthTimer = null;
+let isMusicPlaying = false;
+let userMutedMusic = false;
+let hasAutoStartedMusic = false;
+
+const NOTE_FREQ = {
+  C3: 130.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08,
+  C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392.0, A4: 440.0, Bb4: 466.16,
+  C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46,
+};
+
+// Mélodie "Happy Birthday / Joyeux Anniversaire" en Fa majeur (valse 3/4)
+const BIRTHDAY_MELODY = [
+  { n: "C4", d: 0.75, c: ["F3", "A3", "C4"] },
+  { n: "C4", d: 0.25 },
+  { n: "D4", d: 1.0, c: ["F3", "A3", "C4"] },
+  { n: "C4", d: 1.0 },
+  { n: "F4", d: 1.0 },
+  { n: "E4", d: 2.0, c: ["C3", "G3", "Bb3"] },
+
+  { n: "C4", d: 0.75 },
+  { n: "C4", d: 0.25 },
+  { n: "D4", d: 1.0, c: ["C3", "G3", "Bb3"] },
+  { n: "C4", d: 1.0 },
+  { n: "G4", d: 1.0 },
+  { n: "F4", d: 2.0, c: ["F3", "A3", "C4"] },
+
+  { n: "C4", d: 0.75 },
+  { n: "C4", d: 0.25 },
+  { n: "C5", d: 1.0, c: ["F3", "A3", "C4"] },
+  { n: "A4", d: 1.0 },
+  { n: "F4", d: 1.0, c: ["Bb3", "D4", "F4"] },
+  { n: "E4", d: 1.0 },
+  { n: "D4", d: 2.0 },
+
+  { n: "Bb4", d: 0.75, c: ["Bb3", "D4", "F4"] },
+  { n: "Bb4", d: 0.25 },
+  { n: "A4", d: 1.0, c: ["F3", "A3", "C4"] },
+  { n: "F4", d: 1.0 },
+  { n: "G4", d: 1.0, c: ["C3", "G3", "Bb3"] },
+  { n: "F4", d: 2.5, c: ["F3", "A3", "C4"] },
+];
+
+function updateMusicUI() {
+  if (!musicToggle) return;
+  musicToggle.classList.toggle("is-playing", isMusicPlaying);
+  if (musicLabel) {
+    musicLabel.textContent = isMusicPlaying ? "Pause" : "Musique";
+  }
+}
+
+function playPianoTone(freq, startTime, duration, volume = 0.14) {
+  if (!audioCtx || !freq) return;
+  const oscMain = audioCtx.createOscillator();
+  const oscHarm = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+
+  oscMain.type = "triangle";
+  oscMain.frequency.setValueAtTime(freq, startTime);
+
+  oscHarm.type = "sine";
+  oscHarm.frequency.setValueAtTime(freq * 2, startTime);
+
+  gain.gain.setValueAtTime(0.0001, startTime);
+  gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.03);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.45, startTime + duration * 0.45);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.25);
+
+  const harmGain = audioCtx.createGain();
+  harmGain.gain.setValueAtTime(0.18, startTime);
+
+  oscMain.connect(gain);
+  oscHarm.connect(harmGain);
+  harmGain.connect(gain);
+  gain.connect(audioCtx.destination);
+
+  oscMain.start(startTime);
+  oscHarm.start(startTime);
+  oscMain.stop(startTime + duration + 0.3);
+  oscHarm.stop(startTime + duration + 0.3);
+}
+
+function scheduleSynthLoop() {
+  if (!isMusicPlaying || !audioCtx) return;
+  const beatSec = 0.46;
+  let t = audioCtx.currentTime + 0.06;
+
+  BIRTHDAY_MELODY.forEach((step) => {
+    const dur = step.d * beatSec;
+    playPianoTone(NOTE_FREQ[step.n], t, dur, 0.14);
+    if (step.c) {
+      step.c.forEach((chordNote) => {
+        playPianoTone(NOTE_FREQ[chordNote], t, dur * 1.4, 0.045);
+      });
+    }
+    t += dur;
+  });
+
+  const totalMs = (t - audioCtx.currentTime + 0.6) * 1000;
+  synthTimer = setTimeout(scheduleSynthLoop, totalMs);
+}
+
+async function startBirthdayMusic() {
+  if (isMusicPlaying) return;
+  isMusicPlaying = true;
+  updateMusicUI();
+
+  if (!audioEl) {
+    try {
+      const res = await fetch(CUSTOM_AUDIO_PATH, { method: "HEAD" });
+      if (res.ok) {
+        audioEl = new Audio(CUSTOM_AUDIO_PATH);
+        audioEl.loop = true;
+        audioEl.volume = 0.78;
+      }
+    } catch {
+      // Pas de fichier MP3 personnalisé : on utilise l'arrangement musical intégré
+    }
+  }
+
+  if (!isMusicPlaying) return;
+
+  if (audioEl) {
+    try {
+      await audioEl.play();
+      return;
+    } catch {
+      // Fallback vers le synthé Web Audio si lecture bloquée
+    }
+  }
+
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+  if (!audioCtx) audioCtx = new AudioContextClass();
+  if (audioCtx.state === "suspended") {
+    await audioCtx.resume();
+  }
+  scheduleSynthLoop();
+}
+
+function stopBirthdayMusic() {
+  isMusicPlaying = false;
+  clearTimeout(synthTimer);
+  synthTimer = null;
+  if (audioEl) {
+    audioEl.pause();
+  }
+  updateMusicUI();
+}
+
+musicToggle?.addEventListener("click", () => {
+  if (isMusicPlaying) {
+    userMutedMusic = true;
+    stopBirthdayMusic();
+  } else {
+    userMutedMusic = false;
+    startBirthdayMusic();
+  }
+});
+
+// Démarre la musique automatiquement au premier clic pour ouvrir le magazine
+bookEl.addEventListener("click", () => {
+  if (!hasAutoStartedMusic && !userMutedMusic) {
+    hasAutoStartedMusic = true;
+    startBirthdayMusic();
+  }
+});
 
 buildThumbnails();
 buildBook();
