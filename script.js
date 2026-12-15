@@ -675,29 +675,24 @@ function unlockSilentBuffer(ctx) {
 function startBirthdayMusicSync() {
   if (isMusicPlaying) return;
 
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
-
-  if (!audioCtx) {
-    audioCtx = new AudioContextClass();
-  }
-
-  // IMPORTANT mobile (iOS/Android) : resume() et buffer silencieux doivent être appelés
-  // de façon synchrone dans le geste utilisateur, avant tout await.
-  if (audioCtx.state === "suspended") {
-    audioCtx.resume().then(() => {
-      if (!isMusicPlaying && audioCtx.state === "running") {
-        isMusicPlaying = true;
-        scheduleSynthLoop();
-      }
-    }).catch(() => {});
-  }
-
-  unlockSilentBuffer(audioCtx);
-
-  if (audioCtx.state === "running") {
-    isMusicPlaying = true;
-    scheduleSynthLoop();
+  const birthdayAudio = document.getElementById("birthdayAudio");
+  if (birthdayAudio) {
+    birthdayAudio.volume = 0.85;
+    const playPromise = birthdayAudio.play();
+    if (playPromise && typeof playPromise.then === "function") {
+      playPromise
+        .then(() => {
+          isMusicPlaying = true;
+        })
+        .catch(() => {
+          // Lecture auto bloquée par iOS/navigateur : sera débloquée au premier toucher
+        });
+      return;
+    }
+    if (!birthdayAudio.paused) {
+      isMusicPlaying = true;
+      return;
+    }
   }
 }
 
