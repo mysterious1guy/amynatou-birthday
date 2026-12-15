@@ -33,8 +33,6 @@ const layoutLabel = document.getElementById("layoutLabel");
 const zoomOpenBtn = document.getElementById("zoomOpenBtn");
 const zoomOutBtn = document.getElementById("zoomOutBtn");
 const zoomLabel = document.getElementById("zoomLabel");
-const musicToggle = document.getElementById("musicToggle");
-const musicLabel = document.getElementById("musicLabel");
 
 let forceSingleDesktop = false;
 let isSingleMode = window.innerWidth <= 820 || forceSingleDesktop;
@@ -572,8 +570,6 @@ let audioEl = null;
 let audioCtx = null;
 let synthTimer = null;
 let isMusicPlaying = false;
-let userMutedMusic = false;
-let hasAutoStartedMusic = false;
 
 const NOTE_FREQ = {
   C3: 130.81, F3: 174.61, G3: 196.0, A3: 220.0, Bb3: 233.08,
@@ -612,14 +608,6 @@ const BIRTHDAY_MELODY = [
   { n: "G4", d: 1.0, c: ["C3", "G3", "Bb3"] },
   { n: "F4", d: 2.5, c: ["F3", "A3", "C4"] },
 ];
-
-function updateMusicUI() {
-  if (!musicToggle) return;
-  musicToggle.classList.toggle("is-playing", isMusicPlaying);
-  if (musicLabel) {
-    musicLabel.textContent = isMusicPlaying ? "Pause" : "Musique";
-  }
-}
 
 function playPianoTone(freq, startTime, duration, volume = 0.14) {
   if (!audioCtx || !freq) return;
@@ -674,8 +662,6 @@ function scheduleSynthLoop() {
 
 async function startBirthdayMusic() {
   if (isMusicPlaying) return;
-  isMusicPlaying = true;
-  updateMusicUI();
 
   if (!audioEl) {
     try {
@@ -690,14 +676,14 @@ async function startBirthdayMusic() {
     }
   }
 
-  if (!isMusicPlaying) return;
-
   if (audioEl) {
     try {
       await audioEl.play();
+      isMusicPlaying = true;
       return;
     } catch {
-      // Fallback vers le synthé Web Audio si lecture bloquée
+      // Lecture auto bloquée par le navigateur : on réessaiera au premier geste
+      return;
     }
   }
 
@@ -705,37 +691,30 @@ async function startBirthdayMusic() {
   if (!AudioContextClass) return;
   if (!audioCtx) audioCtx = new AudioContextClass();
   if (audioCtx.state === "suspended") {
-    await audioCtx.resume();
+    try {
+      await audioCtx.resume();
+    } catch {
+      return;
+    }
   }
+  if (audioCtx.state !== "running") return;
+
+  isMusicPlaying = true;
   scheduleSynthLoop();
 }
 
-function stopBirthdayMusic() {
-  isMusicPlaying = false;
-  clearTimeout(synthTimer);
-  synthTimer = null;
-  if (audioEl) {
-    audioEl.pause();
-  }
-  updateMusicUI();
-}
-
-musicToggle?.addEventListener("click", () => {
-  if (isMusicPlaying) {
-    userMutedMusic = true;
-    stopBirthdayMusic();
-  } else {
-    userMutedMusic = false;
-    startBirthdayMusic();
-  }
-});
-
-// Démarre la musique automatiquement au premier clic pour ouvrir le magazine
-bookEl.addEventListener("click", () => {
-  if (!hasAutoStartedMusic && !userMutedMusic) {
-    hasAutoStartedMusic = true;
-    startBirthdayMusic();
-  }
+// Tente de lancer le son dès l'ouverture, et débloque au premier geste si le navigateur bloque l'autoplay
+startBirthdayMusic();
+["pointerdown", "touchstart", "keydown", "click"].forEach((evt) => {
+  window.addEventListener(
+    evt,
+    () => {
+      if (!isMusicPlaying) {
+        startBirthdayMusic();
+      }
+    },
+    { passive: true, capture: true }
+  );
 });
 
 buildThumbnails();
