@@ -660,62 +660,199 @@ function scheduleSynthLoop() {
   synthTimer = setTimeout(scheduleSynthLoop, totalMs);
 }
 
-async function startBirthdayMusic() {
+function unlockSilentBuffer(ctx) {
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // Ignore
+  }
+}
+
+function startBirthdayMusicSync() {
   if (isMusicPlaying) return;
-
-  if (!audioEl) {
-    try {
-      const res = await fetch(CUSTOM_AUDIO_PATH, { method: "HEAD" });
-      if (res.ok) {
-        audioEl = new Audio(CUSTOM_AUDIO_PATH);
-        audioEl.loop = true;
-        audioEl.volume = 0.78;
-      }
-    } catch {
-      // Pas de fichier MP3 personnalisé : on utilise l'arrangement musical intégré
-    }
-  }
-
-  if (audioEl) {
-    try {
-      await audioEl.play();
-      isMusicPlaying = true;
-      return;
-    } catch {
-      // Lecture auto bloquée par le navigateur : on réessaiera au premier geste
-      return;
-    }
-  }
 
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   if (!AudioContextClass) return;
-  if (!audioCtx) audioCtx = new AudioContextClass();
-  if (audioCtx.state === "suspended") {
-    try {
-      await audioCtx.resume();
-    } catch {
-      return;
-    }
-  }
-  if (audioCtx.state !== "running") return;
 
-  isMusicPlaying = true;
-  scheduleSynthLoop();
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+
+  // IMPORTANT mobile (iOS/Android) : resume() et buffer silencieux doivent être appelés
+  // de façon synchrone dans le geste utilisateur, avant tout await.
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().then(() => {
+      if (!isMusicPlaying && audioCtx.state === "running") {
+        isMusicPlaying = true;
+        scheduleSynthLoop();
+      }
+    }).catch(() => {});
+  }
+
+  unlockSilentBuffer(audioCtx);
+
+  if (audioCtx.state === "running") {
+    isMusicPlaying = true;
+    scheduleSynthLoop();
+  }
 }
 
-// Tente de lancer le son dès l'ouverture, et débloque au premier geste si le navigateur bloque l'autoplay
-startBirthdayMusic();
-["pointerdown", "touchstart", "keydown", "click"].forEach((evt) => {
+// Tente de lancer le son dès l'ouverture, et débloque de façon synchrone au 1er toucher/clic sur mobile
+startBirthdayMusicSync();
+["touchstart", "touchend", "pointerdown", "mousedown", "click", "keydown"].forEach((evt) => {
   window.addEventListener(
     evt,
     () => {
       if (!isMusicPlaying) {
-        startBirthdayMusic();
+        startBirthdayMusicSync();
+      } else if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
       }
     },
     { passive: true, capture: true }
   );
 });
 
+// --- Fleurs flottantes & étincelles dorées en arrière-plan ---
+function initFloralBackdrop() {
+  const canvas = document.getElementById("floralCanvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let particles = [];
+
+  const PALETTE = [
+    { petal: "rgba(244, 194, 194, 0.72)", center: "rgba(229, 184, 128, 0.9)" }, // Rose poudré
+    { petal: "rgba(229, 184, 128, 0.65)", center: "rgba(255, 240, 210, 0.95)" }, // Or champagne
+    { petal: "rgba(250, 238, 228, 0.68)", center: "rgba(229, 184, 128, 0.85)" }, // Ivoire
+    { petal: "rgba(219, 152, 174, 0.65)", center: "rgba(250, 224, 170, 0.9)" }, // Rose sakura
+  ];
+
+  function createParticle(randomY = true) {
+    const isSparkle = Math.random() < 0.28;
+    const isPetalOnly = !isSparkle && Math.random() < 0.35;
+    const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
+    return {
+      kind: isSparkle ? "sparkle" : isPetalOnly ? "petal" : "flower",
+      x: Math.random() * width,
+      y: randomY ? Math.random() * height : -30 - Math.random() * 60,
+      size: isSparkle ? 2 + Math.random() * 2.6 : 8 + Math.random() * 14,
+      speedY: isSparkle ? 0.18 + Math.random() * 0.25 : 0.28 + Math.random() * 0.45,
+      swayAmp: 0.35 + Math.random() * 0.85,
+      swayFreq: 0.008 + Math.random() * 0.012,
+      phase: Math.random() * Math.PI * 2,
+      rot: Math.random() * Math.PI * 2,
+      rotSpeed: (Math.random() - 0.5) * 0.012,
+      alpha: isSparkle ? 0.35 + Math.random() * 0.55 : 0.42 + Math.random() * 0.45,
+      color,
+    };
+  }
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const targetCount = width <= 820 ? 28 : 42;
+    if (particles.length === 0) {
+      for (let i = 0; i < targetCount; i++) {
+        particles.push(createParticle(true));
+      }
+    } else if (particles.length < targetCount) {
+      while (particles.length < targetCount) particles.push(createParticle(true));
+    } else if (particles.length > targetCount) {
+      particles.length = targetCount;
+    }
+  }
+
+  function drawFlower(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = p.alpha;
+
+    const petals = 5;
+    for (let i = 0; i < petals; i++) {
+      ctx.save();
+      ctx.rotate((i * Math.PI * 2) / petals);
+      ctx.beginPath();
+      ctx.ellipse(0, -p.size * 0.52, p.size * 0.34, p.size * 0.56, 0, 0, Math.PI * 2);
+      ctx.fillStyle = p.color.petal;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, p.size * 0.22, 0, Math.PI * 2);
+    ctx.fillStyle = p.color.center;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPetal(p) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = p.alpha;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, p.size * 0.36, p.size * 0.68, 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = p.color.petal;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSparkle(p, tick) {
+    const twinkle = 0.45 + 0.55 * Math.sin(tick * 0.04 + p.phase);
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.globalAlpha = p.alpha * twinkle;
+    ctx.fillStyle = "#f7dcb4";
+    ctx.beginPath();
+    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  let tick = 0;
+  function animate() {
+    tick += 1;
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.y += p.speedY;
+      p.x += Math.sin(tick * p.swayFreq + p.phase) * p.swayAmp;
+      p.rot += p.rotSpeed;
+
+      if (p.y > height + 40) {
+        particles[i] = createParticle(false);
+        continue;
+      }
+
+      if (p.kind === "flower") drawFlower(p);
+      else if (p.kind === "petal") drawPetal(p);
+      else drawSparkle(p, tick);
+    }
+
+    requestAnimationFrame(animate);
+  }
+
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  requestAnimationFrame(animate);
+}
+
+initFloralBackdrop();
 buildThumbnails();
 buildBook();
