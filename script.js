@@ -9,9 +9,9 @@ const PAGES = [
   { src: "assets/pages/page-perso-mgp.png", title: "MGP" },
   { src: "assets/pages/page-perso-oupha.png", title: "Oupha" },
   { src: "assets/pages/page-famille-grande-soeur.png", title: "Famille — Grande Sœur" },
+  { src: "assets/pages/page-famille-rabia.png", title: "Famille — Rabia" },
   { src: "assets/pages/page-famille-frere.png", title: "Famille — Frère" },
   { src: "assets/pages/page-famille-mouhamed.png", title: "Famille — Mouhamed" },
-  { src: "assets/pages/page-famille-rabia.png", title: "Famille — Rabia" },
   { src: "assets/pages/page-famille-maman.png", title: "Famille — Maman" },
 ];
 
