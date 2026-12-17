@@ -2,6 +2,7 @@ const PAGES = [
   { src: "assets/pages/couverture-sweet-19.png", title: "Couverture — Sweet 19" },
   { src: "assets/pages/page2-calendrier.png", title: "Calendrier" },
   { src: "assets/pages/page-lalla-aicha.jpg", title: "Lalla Aïcha Mbaye" },
+  { src: "assets/pages/page-ndeye-maty.jpg", title: "Ndeye Maty Diéne" },
   { src: "assets/pages/page-perso-007.png", title: "007" },
   { src: "assets/pages/page-perso-fall.png", title: "Fall" },
   { src: "assets/pages/page-perso-florence.png", title: "Florence" },
